@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Dr. Mohamed Elansary (anssary@gmail.com)">
+    <meta name="co-author" content="Claude Code (Opus 4.1) - Linux Version">
+    <meta name="description" content="A file explorer for Claude AI project sessions stored in ~/.claude/projects">
+    <meta name="keywords" content="Claude AI, project explorer, session viewer, chat viewer">
+    <meta name="license" content="MIT">
+    <title>Claude Code History Explorer</title>
+    <!--
+        Claude Code History Explorer
+        
+        Author: Dr. Mohamed Elansary (anssary@gmail.com)
+        Co-Author: Claude Code (claude-opus-4-1-20250805) - Linux Version
+        GitHub: https://github.com/melans/ClaudeCodeHistory
+        Date: August 11, 2025
+        
+        Description: A single-file HTML application for browsing and viewing Claude AI 
+        project sessions stored locally in ~/.claude/projects. Features include:
+        - Tree-view file explorer with expandable folders
+        - WhatsApp/iMessage-style chat display
+        - Favorites system with localStorage persistence
+        - Multiple dark theme options (Dark, Black, Midnight, Cobalt, Dracula, Monokai, Nord)
+        - Export to Markdown and PDF
+        - Search functionality
+        - Resizable sidebar
+        - Star/favorite sessions for quick access
+        
+        License: MIT
+        Version: 1.0.0
+        Created: August 11, 2025
+    -->
+    <style>
+        :root {
+            --bg-main: #0a0a0a;
+            --bg-sidebar: #111;
+            --bg-header: #161616;
+            --bg-content: #151515;
+            --bg-hover: #1f1f1f;
+            --bg-message-user: #1a2332;
+            --bg-message-assistant: #262626;
+            --border-color: #222;
+            --border-user: #2a3f5f;
+            --text-primary: #d0d0d0;
+            --text-secondary: #888;
+            --text-dim: #666;
+            --accent: #1e40af;
+            --accent-hover: #1d4ed8;
+        }
+
+        :root[data-theme="black"] {
+            --bg-main: #000000;
+            --bg-sidebar: #050505;
+            --bg-header: #0a0a0a;
+            --bg-content: #0f0f0f;
+            --bg-hover: #1a1a1a;
+            --bg-message-user: #0f1419;
+            --bg-message-assistant: #1a1a1a;
+            --border-color: #1a1a1a;
+            --border-user: #1f2937;
+            --text-primary: #e0e0e0;
+            --text-secondary: #999;
+            --text-dim: #666;
+            --accent: #1e40af;
+            --accent-hover: #1d4ed8;
+        }
+
+        :root[data-theme="midnight"] {
+            --bg-main: #0f0f23;
+            --bg-sidebar: #1a1b3a;
+            --bg-header: #1e1f42;
+            --bg-content: #242548;
+            --bg-hover: #2d2e5f;
+            --bg-message-user: #2d3561;
+            --bg-message-assistant: #2a2d52;
+            --border-color: #3a3d6a;
+            --border-user: #3f4875;
+            --text-primary: #d8dae8;
+            --text-secondary: #9ca3af;
+            --text-dim: #6b7280;
+            --accent: #4f46e5;
+            --accent-hover: #6366f1;
+        }
+
+        :root[data-theme="cobalt"] {
+            --bg-main: #002240;
+            --bg-sidebar: #002b4d;
+            --bg-header: #003459;
+            --bg-content: #003d66;
+            --bg-hover: #004673;
+            --bg-message-user: #003d66;
+            --bg-message-assistant: #004080;
+            --border-color: #005599;
+            --border-user: #0066aa;
+            --text-primary: #e0f2fe;
+            --text-secondary: #93bbdb;
+            --text-dim: #7ca9cc;
+            --accent: #0284c7;
+            --accent-hover: #0ea5e9;
+        }
+        
+        :root[data-theme="dracula"] {
+            --bg-main: #21222c;
+            --bg-sidebar: #282a36;
+            --bg-header: #2d2f3f;
+            --bg-content: #343746;
+            --bg-hover: #3c3f51;
+            --bg-message-user: #44475a;
+            --bg-message-assistant: #383a4a;
+            --border-color: #44475a;
+            --border-user: #6272a4;
+            --text-primary: #f8f8f2;
+            --text-secondary: #bd93f9;
+            --text-dim: #6272a4;
+            --accent: #bd93f9;
+            --accent-hover: #ff79c6;
+        }
+        
+        :root[data-theme="monokai"] {
+            --bg-main: #1e1f1c;
+            --bg-sidebar: #272822;
+            --bg-header: #2e2f28;
+            --bg-content: #35362f;
+            --bg-hover: #3e3d35;
+            --bg-message-user: #3e3d35;
+            --bg-message-assistant: #49483e;
+            --border-color: #49483e;
+            --border-user: #75715e;
+            --text-primary: #f8f8f2;
+            --text-secondary: #a6e22e;
+            --text-dim: #75715e;
+            --accent: #66d9ef;
+            --accent-hover: #a6e22e;
+        }
+        
+        :root[data-theme="nord"] {
+            --bg-main: #2e3440;
+            --bg-sidebar: #3b4252;
+            --bg-header: #434c5e;
+            --bg-content: #4c566a;
+            --bg-hover: #5e6779;
+            --bg-message-user: #4c566a;
+            --bg-message-assistant: #434c5e;
+            --border-color: #4c566a;
+            --border-user: #5e81ac;
+            --text-primary: #eceff4;
+            --text-secondary: #d8dee9;
+            --text-dim: #81a1c1;
+            --accent: #5e81ac;
+            --accent-hover: #88c0d0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 260px;
+            min-width: 200px;
+            max-width: 500px;
+            background: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        .sidebar-resizer {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #222;
+            cursor: col-resize;
+            z-index: 10;
+        }
+        
+        .sidebar-resizer:hover {
+            background: #444;
+        }
+        
+        .sidebar-resizer.resizing {
+            background: #0b93f6;
+        }
+
+        .sidebar-header {
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-header);
+        }
+
+        .load-btn {
+            width: 100%;
+            padding: 8px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .load-btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .tree-toggle-btn {
+            width: 36px;
+            padding: 8px;
+            background: #1e40af;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tree-toggle-btn:hover {
+            background: #1d4ed8;
+        }
+        
+        .tree-toggle-btn.collapsed {
+            background: #374151;
+        }
+        
+        .tree-toggle-btn.collapsed:hover {
+            background: #4b5563;
+        }
+        
+        .search-box {
+            width: 100%;
+            padding: 8px 12px;
+            margin-top: 8px;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            color: #d0d0d0;
+            font-size: 12px;
+            outline: none;
+        }
+        
+        .search-box:focus {
+            border-color: var(--accent);
+            background: var(--bg-hover);
+        }
+        
+        .theme-bar {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            background: var(--bg-sidebar);
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .theme-btn {
+            padding: 6px 16px;
+            background: var(--bg-content);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .theme-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--accent);
+        }
+        
+        .theme-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        
+        .theme-btn[data-theme="dark"] {
+            background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+        }
+        
+        .theme-btn[data-theme="black"] {
+            background: linear-gradient(135deg, #000000, #1a1a1a);
+        }
+        
+        .theme-btn[data-theme="midnight"] {
+            background: linear-gradient(135deg, #1a1b3a, #2d2e5f);
+        }
+        
+        .theme-btn[data-theme="cobalt"] {
+            background: linear-gradient(135deg, #002b4d, #004673);
+        }
+        
+        .theme-btn.active {
+            box-shadow: 0 0 0 2px var(--accent);
+        }
+        
+        .session-preview {
+            position: absolute;
+            left: 100%;
+            top: 0;
+            margin-left: 10px;
+            width: 300px;
+            padding: 10px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 6px;
+            font-size: 11px;
+            color: #999;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            display: none;
+        }
+        
+        .session-item:hover .session-preview {
+            display: block;
+        }
+        
+        .stats-bar {
+            padding: 8px 12px;
+            background: #1a1a1a;
+            border-top: 1px solid #2a2a2a;
+            font-size: 11px;
+            color: #666;
+            display: none;
+        }
+        
+        .export-btn {
+            padding: 6px 10px;
+            background: #1a1a1a;
+            color: #888;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .export-btn:hover {
+            background: #222;
+            color: #ccc;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 8px;
+        }
+
+        .tree-item {
+            user-select: none;
+        }
+
+        .tree-folder {
+            margin-bottom: 0;
+        }
+
+        .folder-header {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 6px;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 12px;
+            transition: background 0.1s;
+        }
+
+        .folder-header:hover {
+            background: #1a1a1a;
+        }
+
+        .folder-arrow {
+            width: 12px;
+            height: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+            flex-shrink: 0;
+        }
+
+        .folder-arrow.expanded {
+            transform: rotate(90deg);
+        }
+
+        .folder-icon {
+            width: 14px;
+            height: 14px;
+            opacity: 0.7;
+            flex-shrink: 0;
+        }
+
+        .folder-content {
+            display: none;
+            margin-left: 16px;
+        }
+
+        .folder-content.expanded {
+            display: block;
+        }
+        
+        .folder-sessions {
+            padding-left: 4px;
+        }
+
+        .session-item {
+            padding: 5px 8px;
+            margin: 1px 0;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.1s;
+            white-space: nowrap;
+            position: relative;
+        }
+        
+        .session-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+        }
+        
+        .star-btn {
+            width: 16px;
+            height: 16px;
+            padding: 0;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #555;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+        
+        .star-btn:hover {
+            color: #fbbf24;
+        }
+        
+        .star-btn.starred {
+            color: #fbbf24;
+        }
+        
+        .favorites-section {
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 8px;
+            display: none;
+        }
+        
+        .favorites-header {
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .favorites-list {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 0 8px 8px 8px;
+        }
+        
+        .favorite-item {
+            padding: 6px 10px;
+            margin: 2px 0;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.1s;
+        }
+        
+        .favorite-item:hover {
+            background: var(--bg-hover);
+        }
+        
+        .favorite-item.selected {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .favorite-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+        }
+        
+        .favorite-project {
+            font-size: 10px;
+            opacity: 0.7;
+        }
+
+        .session-item:hover {
+            background: #1a1a1a;
+        }
+
+        .session-item.selected {
+            background: #1e40af;
+        }
+
+        .session-date {
+            font-weight: 500;
+        }
+
+        .session-time {
+            opacity: 0.7;
+            font-size: 11px;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-main);
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 12px 16px;
+            background: var(--bg-sidebar);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-controls {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 20px;
+            padding-right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .message {
+            display: flex;
+            margin-bottom: 4px;
+            animation: slideIn 0.2s ease-out;
+            width: 100%;
+        }
+
+        @keyframes slideIn {
+            from { 
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            justify-content: flex-end;
+            padding-right: 0;
+        }
+
+        .message.assistant {
+            justify-content: flex-start;
+            padding-left: 10px;
+        }
+
+        .message-bubble {
+            max-width: 65%;
+            padding: 24px 14px 10px 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            line-height: 1.4;
+            position: relative;
+            word-wrap: break-word;
+            word-break: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: var(--bg-message-user);
+            color: var(--text-primary);
+            border-bottom-right-radius: 4px;
+            border: 1px solid var(--border-user);
+        }
+
+        .message.assistant .message-bubble {
+            background: var(--bg-message-assistant);
+            color: var(--text-primary);
+            border-bottom-left-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .message-time {
+            font-size: 10px;
+            color: #555;
+            position: absolute;
+            top: 6px;
+            left: 10px;
+            font-weight: 400;
+        }
+
+        .message-bubble pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 8px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 8px 0;
+            font-size: 11px;
+        }
+
+        .message.user .message-bubble pre {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(42, 63, 95, 0.5);
+        }
+
+        .message-bubble code {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 11px;
+        }
+
+        .message.user .message-bubble code {
+            background: rgba(0, 0, 0, 0.25);
+        }
+
+        .empty-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #555;
+            font-size: 12px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .loading {
+            padding: 20px;
+            text-align: center;
+            color: #666;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div style="display: flex; gap: 4px;">
+                <label for="folderInput" class="load-btn" style="flex: 1;">
+                    Load ~/.claude/projects
+                </label>
+                <button class="tree-toggle-btn" id="toggleTree" title="Expand/Collapse All" style="display:none;">⊞</button>
+            </div>
+            <input type="file" id="folderInput" webkitdirectory directory multiple accept=".json,.jsonl">
+            <input type="text" id="searchBox" class="search-box" placeholder="Search projects/sessions..." style="display:none;">
+        </div>
+        <div class="favorites-section" id="favoritesSection">
+            <div class="favorites-header">
+                <span>⭐</span>
+                <span>Favorites</span>
+            </div>
+            <div class="favorites-list" id="favoritesList"></div>
+        </div>
+        <div class="tree-container" id="treeContainer"></div>
+        <div class="sidebar-resizer" id="sidebarResizer"></div>
+    </div>
+
+    <div class="main">
+        <div class="chat-header">
+            <span id="headerText">Select a session to view</span>
+            <div class="header-controls">
+                <button class="theme-btn active" data-theme="dark" title="Dark">D</button>
+                <button class="theme-btn" data-theme="black" title="Black">B</button>
+                <button class="theme-btn" data-theme="midnight" title="Midnight">M</button>
+                <button class="theme-btn" data-theme="cobalt" title="Cobalt">C</button>
+                <button class="theme-btn" data-theme="dracula" title="Dracula">Dr</button>
+                <button class="theme-btn" data-theme="monokai" title="Monokai">Mk</button>
+                <button class="theme-btn" data-theme="nord" title="Nord">N</button>
+                <button class="export-btn" onclick="exportChat('md')" title="Export as Markdown" style="display:none;">📝</button>
+                <button class="export-btn" onclick="exportChat('pdf')" title="Export as PDF" style="display:none;">📑</button>
+            </div>
+        </div>
+        <div class="stats-bar" id="statsBar"></div>
+        <div class="chat-container" id="chatContainer">
+            <div class="empty-state">
+                Click "Click to load ~/.claude/projects" to browse sessions
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let projectsData = new Map();
+        let currentSession = null;
+        let favorites = JSON.parse(localStorage.getItem('claudeExplorerFavorites') || '[]');
+
+        // Sidebar resize functionality
+        const sidebar = document.getElementById('sidebar');
+        const resizer = document.getElementById('sidebarResizer');
+        let isResizing = false;
+
+        resizer.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            resizer.classList.add('resizing');
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            
+            const newWidth = e.clientX;
+            if (newWidth >= 200 && newWidth <= 500) {
+                sidebar.style.width = newWidth + 'px';
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            resizer.classList.remove('resizing');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        });
+
+        document.getElementById('folderInput').addEventListener('change', handleFolderSelect);
+
+        function handleFolderSelect(e) {
+            const files = Array.from(e.target.files);
+            projectsData.clear();
+            
+            // Group files by project folder
+            files.forEach(file => {
+                const pathParts = file.webkitRelativePath.split('/');
+                if (pathParts.length >= 2) {
+                    // Skip the root folder name (e.g., "projects")
+                    const projectName = pathParts[pathParts.length - 2];
+                    const fileName = pathParts[pathParts.length - 1];
+                    
+                    if (fileName.endsWith('.jsonl') || fileName.endsWith('.json')) {
+                        if (!projectsData.has(projectName)) {
+                            projectsData.set(projectName, []);
+                        }
+                        projectsData.get(projectName).push(file);
+                    }
+                }
+            });
+
+            displayProjectTree();
+        }
+        
+        function buildHierarchicalTree(projectsMap) {
+            const tree = {};
+            
+            projectsMap.forEach((files, projectName) => {
+                // Clean up project name
+                let cleanName = projectName.replace(/-home-mr-/g, '~/').replace(/-home-mr/g, '~');
+                
+                // Split by dash to create hierarchy
+                const parts = cleanName.split('-');
+                let current = tree;
+                
+                for (let i = 0; i < parts.length; i++) {
+                    const part = parts[i];
+                    if (!current[part]) {
+                        current[part] = {
+                            children: {},
+                            files: [],
+                            fullPath: projectName
+                        };
+                    }
+                    
+                    // If last part, add files
+                    if (i === parts.length - 1) {
+                        current[part].files = files;
+                    }
+                    
+                    current = current[part].children;
+                }
+            });
+            
+            return tree;
+        }
+
+        function displayProjectTree() {
+            const container = document.getElementById('treeContainer');
+            container.innerHTML = '';
+            
+            const tree = buildHierarchicalTree(projectsData);
+            renderTreeNode(tree, container, 0);
+            
+            // Show toggle button and search box
+            document.getElementById('toggleTree').style.display = 'block';
+            document.getElementById('searchBox').style.display = 'block';
+        }
+        
+        function renderTreeNode(node, container, level) {
+            Object.keys(node).sort().forEach(key => {
+                const item = node[key];
+                const folderDiv = document.createElement('div');
+                folderDiv.className = 'tree-folder';
+                folderDiv.style.paddingLeft = `${level * 16}px`;
+                
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'folder-header';
+                headerDiv.style.marginLeft = '0';
+                
+                // Check if this node has children or files
+                const hasChildren = Object.keys(item.children).length > 0;
+                const hasFiles = item.files && item.files.length > 0;
+                const hasContent = hasChildren || hasFiles;
+                
+                headerDiv.innerHTML = `
+                    <span class="folder-arrow" ${!hasContent ? 'style="visibility:hidden"' : ''}>▶</span>
+                    <span class="folder-icon">📁</span>
+                    <span>${key}</span>
+                `;
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'folder-content';
+                
+                // If has files, create sessions container
+                if (hasFiles) {
+                    const sessionsDiv = document.createElement('div');
+                    sessionsDiv.className = 'folder-sessions';
+                    loadProjectSessions(item.files, sessionsDiv);
+                    contentDiv.appendChild(sessionsDiv);
+                }
+                
+                // If has children, render them recursively
+                if (hasChildren) {
+                    renderTreeNode(item.children, contentDiv, 0);
+                }
+                
+                if (hasContent) {
+                    headerDiv.onclick = () => {
+                        const arrow = headerDiv.querySelector('.folder-arrow');
+                        arrow.classList.toggle('expanded');
+                        contentDiv.classList.toggle('expanded');
+                    };
+                }
+                
+                folderDiv.appendChild(headerDiv);
+                if (hasContent) {
+                    folderDiv.appendChild(contentDiv);
+                }
+                container.appendChild(folderDiv);
+            });
+        }
+
+        async function loadProjectSessions(files, container) {
+            const sessions = [];
+            
+            for (const file of files) {
+                const content = await readFile(file);
+                const sessionData = parseSession(content, file.name);
+                if (sessionData) {
+                    sessions.push({ file, data: sessionData });
+                }
+            }
+            
+            // Sort by timestamp
+            sessions.sort((a, b) => b.data.timestamp - a.data.timestamp);
+            
+            sessions.forEach(({ file, data }) => {
+                const sessionDiv = document.createElement('div');
+                sessionDiv.className = 'session-item';
+                
+                const date = new Date(data.timestamp);
+                const dateStr = formatDate(date);
+                const timeStr = date.toLocaleTimeString('en-GB', { 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    hour12: false 
+                });
+                
+                // Create unique ID for this session
+                const projectName = file.webkitRelativePath.split('/').slice(-2, -1)[0];
+                const sessionId = `${projectName}/${file.name}`;
+                const isFavorited = favorites.some(f => 
+                    (typeof f === 'string' && f === sessionId) ||
+                    (typeof f === 'object' && f.id === sessionId)
+                );
+                
+                sessionDiv.innerHTML = `
+                    <button class="star-btn ${isFavorited ? 'starred' : ''}" data-session-id="${sessionId}" onclick="toggleFavorite(event, this)">
+                        ${isFavorited ? '⭐' : '☆'}
+                    </button>
+                    <div class="session-info">
+                        <div class="session-date">${dateStr}</div>
+                        <div class="session-time">${timeStr}</div>
+                    </div>
+                `;
+                
+                sessionDiv.onclick = (e) => {
+                    if (!e.target.classList.contains('star-btn')) {
+                        selectSession(sessionDiv, file, data);
+                    }
+                };
+                sessionDiv.dataset.sessionId = sessionId;
+                sessionDiv.dataset.projectName = projectName.replace(/-home-mr-/g, '~/').replace(/-home-mr/g, '~');
+                sessionDiv.dataset.file = JSON.stringify({path: file.webkitRelativePath, name: file.name});
+                sessionDiv.dataset.timestamp = data.timestamp;
+                container.appendChild(sessionDiv);
+            });
+            
+            updateFavoritesList();
+        }
+
+        function parseSession(content, filename) {
+            try {
+                let messages = [];
+                let timestamp = null;
+                
+                if (filename.endsWith('.jsonl')) {
+                    // Parse JSONL format
+                    const lines = content.split('\n').filter(line => line.trim());
+                    for (const line of lines) {
+                        try {
+                            const entry = JSON.parse(line);
+                            // Store the message object if it exists
+                            if (entry.message) {
+                                messages.push(entry.message);
+                            }
+                            // Get timestamp from first entry with timestamp
+                            if (!timestamp && entry.timestamp) {
+                                // Handle ISO date strings
+                                if (typeof entry.timestamp === 'string') {
+                                    timestamp = new Date(entry.timestamp).getTime();
+                                } else {
+                                    timestamp = entry.timestamp;
+                                }
+                            }
+                        } catch (e) {
+                            console.error('Error parsing line:', e);
+                        }
+                    }
+                } else {
+                    // Parse regular JSON
+                    const data = JSON.parse(content);
+                    messages = data.messages || [data];
+                    if (data.messages && data.messages[0] && data.messages[0].timestamp) {
+                        timestamp = data.messages[0].timestamp;
+                    }
+                }
+                
+                // If still no timestamp, use current time as fallback
+                if (!timestamp) {
+                    timestamp = Date.now();
+                }
+                
+                return { messages, timestamp };
+            } catch (e) {
+                console.error('Error parsing session:', e);
+                return null;
+            }
+        }
+
+        function readFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsText(file);
+            });
+        }
+
+        function selectSession(element, file, data) {
+            // Update selection in both tree and favorites
+            document.querySelectorAll('.session-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.querySelectorAll('.favorite-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // Add selected class to clicked element
+            if (element.classList.contains('session-item')) {
+                element.classList.add('selected');
+            } else if (element.classList.contains('favorite-item')) {
+                element.classList.add('selected');
+            }
+            
+            // Find and highlight matching item in both panels
+            const projectName = file.webkitRelativePath.split('/').slice(-2, -1)[0];
+            const sessionId = `${projectName}/${file.name}`;
+            
+            // Highlight in tree if exists
+            document.querySelectorAll('.session-item').forEach(item => {
+                const starBtn = item.querySelector('.star-btn');
+                if (starBtn && starBtn.dataset.sessionId === sessionId) {
+                    item.classList.add('selected');
+                }
+            });
+            
+            // Highlight in favorites if exists
+            document.querySelectorAll('.favorite-item').forEach(item => {
+                const favData = item.dataset.favoriteData ? JSON.parse(item.dataset.favoriteData) : null;
+                if (favData && favData.id === sessionId) {
+                    item.classList.add('selected');
+                }
+            });
+            
+            currentSession = { file, data };
+            
+            // Update header text only
+            const cleanName = projectName.replace(/-home-mr-/g, '~/').replace(/-home-mr/g, '~');
+            const date = new Date(data.timestamp);
+            document.getElementById('headerText').textContent = 
+                `${cleanName} — ${formatDate(date)} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+            
+            // Show export buttons
+            document.querySelectorAll('.export-btn').forEach(btn => {
+                btn.style.display = 'inline-flex';
+            });
+            
+            // Show stats
+            const messageCount = data.messages.filter(m => m.content).length;
+            const wordCount = data.messages.reduce((count, msg) => {
+                let content = '';
+                if (typeof msg.content === 'string') content = msg.content;
+                else if (Array.isArray(msg.content)) {
+                    content = msg.content
+                        .filter(b => b.type === 'text' && b.text)
+                        .map(b => b.text)
+                        .join(' ');
+                }
+                return count + content.split(/\s+/).length;
+            }, 0);
+            
+            document.getElementById('statsBar').style.display = 'block';
+            document.getElementById('statsBar').textContent = 
+                `Messages: ${messageCount} | Words: ~${wordCount.toLocaleString()} | Session: ${file.name}`;
+            
+            // Display messages
+            displayMessages(data.messages);
+        }
+
+        function displayMessages(messages) {
+            const container = document.getElementById('chatContainer');
+            
+            if (!messages || messages.length === 0) {
+                container.innerHTML = '<div class="empty-state">No messages in this session</div>';
+                return;
+            }
+            
+            container.innerHTML = '';
+            
+            let lastTimestamp = null;
+            
+            messages.forEach((msg, index) => {
+                // Skip meta messages or empty content
+                if (!msg.content || (typeof msg.content === 'string' && msg.content.trim() === '')) {
+                    return;
+                }
+                
+                // Get role
+                let role = msg.role || 'unknown';
+                if (role === 'human') role = 'user';
+                
+                // Get content - handle both string and array formats
+                let content = '';
+                if (typeof msg.content === 'string') {
+                    content = msg.content;
+                } else if (Array.isArray(msg.content)) {
+                    // Handle array of content blocks
+                    const textParts = [];
+                    for (const block of msg.content) {
+                        if (typeof block === 'string') {
+                            textParts.push(block);
+                        } else if (block.type === 'text' && block.text) {
+                            textParts.push(block.text);
+                        } else if (block.type === 'tool_result' && block.content) {
+                            // Skip tool results or show simplified
+                            continue;
+                        } else if (block.type === 'tool_use') {
+                            // Skip tool use blocks
+                            continue;
+                        }
+                    }
+                    content = textParts.join('\n');
+                }
+                
+                // Skip if no actual content after processing
+                if (!content || content.trim() === '') {
+                    return;
+                }
+                
+                // Create message bubble
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${role}`;
+                
+                const bubbleDiv = document.createElement('div');
+                bubbleDiv.className = 'message-bubble';
+                
+                // Add timestamp inside bubble at top left
+                const timeDiv = document.createElement('div');
+                timeDiv.className = 'message-time';
+                
+                // Try to get timestamp
+                if (msg.timestamp) {
+                    const msgTime = new Date(msg.timestamp);
+                    timeDiv.textContent = msgTime.toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
+                } else {
+                    // Use session timestamp with offset
+                    const sessionStart = messages[0]?.timestamp ? new Date(messages[0].timestamp) : new Date();
+                    const estimatedTime = new Date(sessionStart.getTime() + (index * 60000));
+                    timeDiv.textContent = estimatedTime.toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
+                }
+                
+                bubbleDiv.appendChild(timeDiv);
+                bubbleDiv.innerHTML += formatContent(content);
+                
+                messageDiv.appendChild(bubbleDiv);
+                container.appendChild(messageDiv);
+            });
+        }
+
+        function formatContent(content) {
+            if (typeof content !== 'string') {
+                content = JSON.stringify(content, null, 2);
+            }
+            
+            // Escape HTML
+            content = content.replace(/&/g, '&amp;')
+                           .replace(/</g, '&lt;')
+                           .replace(/>/g, '&gt;')
+                           .replace(/"/g, '&quot;')
+                           .replace(/'/g, '&#039;');
+            
+            // Format code blocks
+            content = content.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+            
+            // Format inline code
+            content = content.replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Format bold
+            content = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            
+            // Format line breaks
+            content = content.replace(/\n/g, '<br>');
+            
+            return content;
+        }
+
+        function formatDate(date) {
+            return date.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric',
+                year: 'numeric'
+            });
+        }
+        
+        function toggleFavorite(event, button) {
+            event.stopPropagation();
+            const sessionId = button.dataset.sessionId;
+            const sessionItem = button.parentElement;
+            
+            // Check if already favorited
+            const existingIndex = favorites.findIndex(f => 
+                (typeof f === 'string' && f === sessionId) || 
+                (typeof f === 'object' && f.id === sessionId)
+            );
+            
+            if (existingIndex !== -1) {
+                // Remove from favorites
+                favorites.splice(existingIndex, 1);
+                button.classList.remove('starred');
+                button.textContent = '☆';
+            } else {
+                // Add to favorites with full data
+                const favoriteData = {
+                    id: sessionId,
+                    projectName: sessionItem.dataset.projectName,
+                    timestamp: parseInt(sessionItem.dataset.timestamp),
+                    file: JSON.parse(sessionItem.dataset.file)
+                };
+                favorites.push(favoriteData);
+                button.classList.add('starred');
+                button.textContent = '⭐';
+            }
+            
+            localStorage.setItem('claudeExplorerFavorites', JSON.stringify(favorites));
+            updateFavoritesList();
+        }
+        
+        function updateFavoritesList() {
+            const favoritesSection = document.getElementById('favoritesSection');
+            const favoritesList = document.getElementById('favoritesList');
+            
+            // Remember which session is currently selected
+            const selectedSessionId = currentSession ? (() => {
+                const projectName = currentSession.file.webkitRelativePath.split('/').slice(-2, -1)[0];
+                return `${projectName}/${currentSession.file.name}`;
+            })() : null;
+            
+            if (favorites.length === 0) {
+                favoritesSection.style.display = 'none';
+                return;
+            }
+            
+            favoritesSection.style.display = 'block';
+            favoritesList.innerHTML = '';
+            
+            // Store favorite data when adding to favorites
+            favorites.forEach(favItem => {
+                let sessionId, sessionData;
+                
+                // Handle both string (legacy) and object format
+                if (typeof favItem === 'string') {
+                    sessionId = favItem;
+                    // Try to find the session element
+                    const sessionElement = document.querySelector(`[data-session-id="${sessionId}"]`);
+                    if (!sessionElement || !sessionElement.parentElement) return;
+                    
+                    const sessionItem = sessionElement.parentElement;
+                    sessionData = {
+                        id: sessionId,
+                        projectName: sessionItem.dataset.projectName,
+                        timestamp: parseInt(sessionItem.dataset.timestamp),
+                        file: JSON.parse(sessionItem.dataset.file)
+                    };
+                } else {
+                    sessionData = favItem;
+                    sessionId = favItem.id;
+                }
+                
+                const date = new Date(sessionData.timestamp);
+                const favoriteDiv = document.createElement('div');
+                favoriteDiv.className = 'favorite-item';
+                
+                // Restore selected state if this was the selected item
+                if (selectedSessionId === sessionId) {
+                    favoriteDiv.classList.add('selected');
+                }
+                
+                favoriteDiv.dataset.favoriteData = JSON.stringify(sessionData);
+                
+                favoriteDiv.innerHTML = `
+                    <button class="star-btn starred" onclick="removeFavorite(event, '${sessionId}')">⭐</button>
+                    <div class="favorite-info">
+                        <div>${formatDate(date)}</div>
+                        <div class="session-time">${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}</div>
+                        <div class="favorite-project">${sessionData.projectName}</div>
+                    </div>
+                `;
+                
+                // Store the session data for clicking
+                favoriteDiv.dataset.sessionData = JSON.stringify(sessionData);
+                
+                favoriteDiv.onclick = async (e) => {
+                    if (!e.target.classList.contains('star-btn')) {
+                        // Find and expand the tree to show this session
+                        const sessionItems = document.querySelectorAll('.session-item');
+                        let targetSessionItem = null;
+                        
+                        sessionItems.forEach(item => {
+                            const starBtn = item.querySelector('.star-btn');
+                            if (starBtn && starBtn.dataset.sessionId === sessionId) {
+                                targetSessionItem = item;
+                                
+                                // Expand all parent folders
+                                let parent = item.parentElement;
+                                while (parent) {
+                                    if (parent.classList.contains('folder-content')) {
+                                        parent.classList.add('expanded');
+                                        // Also update the arrow
+                                        const folderHeader = parent.previousElementSibling;
+                                        if (folderHeader && folderHeader.classList.contains('folder-header')) {
+                                            const arrow = folderHeader.querySelector('.folder-arrow');
+                                            if (arrow) arrow.classList.add('expanded');
+                                        }
+                                    }
+                                    parent = parent.parentElement;
+                                }
+                                
+                                // Scroll the session into view
+                                item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
+                        });
+                        
+                        // Load the session directly from stored data
+                        const fileInput = document.getElementById('folderInput');
+                        const files = Array.from(fileInput.files);
+                        
+                        // Find the actual file
+                        const targetFile = files.find(f => 
+                            f.webkitRelativePath === sessionData.file.path
+                        );
+                        
+                        if (targetFile) {
+                            const content = await readFile(targetFile);
+                            const parsedData = parseSession(content, targetFile.name);
+                            selectSession(favoriteDiv, targetFile, parsedData);
+                        }
+                    }
+                };
+                
+                favoritesList.appendChild(favoriteDiv);
+            });
+        }
+        
+        function removeFavorite(event, sessionId) {
+            event.stopPropagation();
+            
+            // Remove from favorites
+            favorites = favorites.filter(f => {
+                if (typeof f === 'string') return f !== sessionId;
+                if (typeof f === 'object') return f.id !== sessionId;
+                return true;
+            });
+            localStorage.setItem('claudeExplorerFavorites', JSON.stringify(favorites));
+            
+            // Update star button in session list (find the star button, not the session item)
+            const sessionItems = document.querySelectorAll('.session-item');
+            sessionItems.forEach(item => {
+                const starBtn = item.querySelector('.star-btn');
+                if (starBtn && starBtn.dataset.sessionId === sessionId) {
+                    starBtn.classList.remove('starred');
+                    starBtn.textContent = '☆';
+                    // Keep the selection if it was selected
+                }
+            });
+            
+            updateFavoritesList();
+        }
+        
+        // Search functionality
+        document.getElementById('searchBox').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const allFolders = document.querySelectorAll('.tree-folder');
+            const allSessions = document.querySelectorAll('.session-item');
+            
+            if (searchTerm === '') {
+                allFolders.forEach(f => f.classList.remove('hidden'));
+                allSessions.forEach(s => s.classList.remove('hidden'));
+                return;
+            }
+            
+            allFolders.forEach(folder => {
+                const text = folder.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    folder.classList.remove('hidden');
+                    // Expand parent folders
+                    let parent = folder.parentElement;
+                    while (parent && parent.classList.contains('folder-content')) {
+                        parent.classList.add('expanded');
+                        parent = parent.parentElement;
+                    }
+                } else {
+                    folder.classList.add('hidden');
+                }
+            });
+            
+            allSessions.forEach(session => {
+                const text = session.textContent.toLowerCase();
+                session.classList.toggle('hidden', !text.includes(searchTerm));
+            });
+        });
+        
+        // Export functionality
+        function exportChat(format) {
+            if (!currentSession) return;
+            
+            const messages = currentSession.data.messages;
+            
+            if (format === 'md') {
+                let output = '';
+                
+                messages.forEach(msg => {
+                    const role = msg.role === 'user' ? 'User' : 'Assistant';
+                    let content = '';
+                    
+                    if (typeof msg.content === 'string') {
+                        content = msg.content;
+                    } else if (Array.isArray(msg.content)) {
+                        content = msg.content
+                            .filter(block => block.type === 'text' && block.text)
+                            .map(block => block.text)
+                            .join('\n');
+                    }
+                    
+                    if (content) {
+                        output += `### ${role}:\n${content}\n\n---\n\n`;
+                    }
+                });
+                
+                // Create download
+                const blob = new Blob([output], { type: 'text/markdown' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `claude-session-${Date.now()}.md`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } else if (format === 'pdf') {
+                // Create HTML for PDF
+                let html = `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+                            .message { margin-bottom: 20px; padding: 10px; border-radius: 8px; }
+                            .user { background: #e3f2fd; }
+                            .assistant { background: #f5f5f5; }
+                            .role { font-weight: bold; margin-bottom: 5px; }
+                            pre { background: #f0f0f0; padding: 10px; overflow-x: auto; }
+                            code { background: #f0f0f0; padding: 2px 4px; }
+                        </style>
+                    </head>
+                    <body>
+                `;
+                
+                messages.forEach(msg => {
+                    const role = msg.role === 'user' ? 'User' : 'Assistant';
+                    let content = '';
+                    
+                    if (typeof msg.content === 'string') {
+                        content = msg.content;
+                    } else if (Array.isArray(msg.content)) {
+                        content = msg.content
+                            .filter(block => block.type === 'text' && block.text)
+                            .map(block => block.text)
+                            .join('\n');
+                    }
+                    
+                    if (content) {
+                        // Escape HTML and format
+                        content = content.replace(/&/g, '&amp;')
+                                       .replace(/</g, '&lt;')
+                                       .replace(/>/g, '&gt;')
+                                       .replace(/\n/g, '<br>');
+                        
+                        html += `<div class="message ${msg.role}">
+                                    <div class="role">${role}:</div>
+                                    <div>${content}</div>
+                                 </div>`;
+                    }
+                });
+                
+                html += '</body></html>';
+                
+                // Open in new window for printing
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(html);
+                printWindow.document.close();
+                printWindow.print();
+            }
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Ctrl+F or Cmd+F for search
+            if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+                e.preventDefault();
+                document.getElementById('searchBox').focus();
+            }
+            
+            // Ctrl+E for export markdown
+            if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+                e.preventDefault();
+                exportChat('md');
+            }
+            
+            // Ctrl+P for PDF export/print
+            if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+                e.preventDefault();
+                exportChat('pdf');
+            }
+            
+            // Escape to clear search
+            if (e.key === 'Escape') {
+                document.getElementById('searchBox').value = '';
+                document.getElementById('searchBox').dispatchEvent(new Event('input'));
+            }
+        });
+        
+        // Persist UI state
+        function saveUIState() {
+            const state = {
+                sidebarWidth: document.getElementById('sidebar').style.width,
+                expandedFolders: Array.from(document.querySelectorAll('.folder-content.expanded'))
+                    .map(el => el.parentElement.querySelector('.folder-header span:last-child').textContent),
+                lastSession: currentSession ? currentSession.file.name : null
+            };
+            localStorage.setItem('claudeExplorerState', JSON.stringify(state));
+        }
+        
+        function loadUIState() {
+            const stateStr = localStorage.getItem('claudeExplorerState');
+            if (!stateStr) return;
+            
+            const state = JSON.parse(stateStr);
+            if (state.sidebarWidth) {
+                document.getElementById('sidebar').style.width = state.sidebarWidth;
+            }
+        }
+        
+        // Save state on changes
+        window.addEventListener('beforeunload', saveUIState);
+        loadUIState();
+        
+        // Theme switcher
+        const themeBtns = document.querySelectorAll('.theme-btn');
+        
+        // Load saved theme
+        const savedTheme = localStorage.getItem('claudeExplorerTheme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        
+        // Set active button
+        themeBtns.forEach(btn => {
+            if (btn.dataset.theme === savedTheme) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+        
+        // Add click handlers
+        themeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const theme = btn.dataset.theme;
+                document.documentElement.setAttribute('data-theme', theme);
+                localStorage.setItem('claudeExplorerTheme', theme);
+                
+                // Update active state
+                themeBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+        
+        // Single toggle button for expand/collapse all
+        let isExpanded = false;
+        document.getElementById('toggleTree').addEventListener('click', () => {
+            const btn = document.getElementById('toggleTree');
+            isExpanded = !isExpanded;
+            
+            if (isExpanded) {
+                // Expand all
+                document.querySelectorAll('.folder-content').forEach(content => {
+                    content.classList.add('expanded');
+                });
+                document.querySelectorAll('.folder-arrow').forEach(arrow => {
+                    arrow.classList.add('expanded');
+                });
+                btn.textContent = '⊟';
+                btn.classList.remove('collapsed');
+                btn.title = 'Collapse All';
+            } else {
+                // Collapse all
+                document.querySelectorAll('.folder-content').forEach(content => {
+                    content.classList.remove('expanded');
+                });
+                document.querySelectorAll('.folder-arrow').forEach(arrow => {
+                    arrow.classList.remove('expanded');
+                });
+                btn.textContent = '⊞';
+                btn.classList.add('collapsed');
+                btn.title = 'Expand All';
+            }
+        });
+    </script>
+</body>
+</html>
